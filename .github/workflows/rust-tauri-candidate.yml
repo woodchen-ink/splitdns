@@ -7,6 +7,7 @@ on:
       - migration/**
       - packaging/**
       - rust-core/**
+      - rust-toolchain.toml
       - src-tauri/**
       - tools/release-sign/**
       - web/**
@@ -21,13 +22,26 @@ concurrency:
 
 jobs:
   rust:
-    name: Rust 服务兼容性
-    runs-on: ubuntu-latest
+    name: Rust 服务兼容性 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
     env:
       TZ: Asia/Shanghai
     steps:
       - uses: actions/checkout@v7
-      - run: rustup update stable && rustup default stable
+      - name: 格式与静态检查
+        run: |
+          for dir in rust-core tools/release-sign; do
+            cargo fmt --check --manifest-path "$dir/Cargo.toml"
+            cargo clippy --locked --all-targets --manifest-path "$dir/Cargo.toml" -- -D warnings
+          done
+          cargo fmt --check --manifest-path src-tauri/Cargo.toml
       - run: cargo test --locked --manifest-path rust-core/Cargo.toml
       - run: cargo test --locked --manifest-path tools/release-sign/Cargo.toml
       - run: git diff --exit-code -- '*Cargo.lock'
@@ -58,13 +72,13 @@ jobs:
       - name: 准备 Rust
         shell: bash
         run: |
-          rustup update stable
-          rustup default stable
           if [[ "${{ matrix.target }}" == universal-apple-darwin ]]; then
             rustup target add aarch64-apple-darwin x86_64-apple-darwin
           fi
-      - name: 测试桌面壳
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: 检查并测试桌面壳
+        run: |
+          cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
       - name: 安装候选打包工具
         if: runner.os == 'macOS'
         run: cargo install tauri-cli --version 2.13.1 --locked

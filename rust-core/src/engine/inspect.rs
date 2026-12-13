@@ -105,9 +105,7 @@ pub(super) fn leftovers(c: &cf::Client, z: &str, h: &Hostname) -> Result<Vec<cf:
 }
 fn lookup(c: &cf::Client, z: &str, name: &str, origin: &str) -> OriginRecordState {
     let mut out = OriginRecordState::default();
-    let n = normalize(name);
-    let o = normalize(origin);
-    if !n.is_empty() && (n == o || o.ends_with(&format!(".{n}"))) {
+    if in_zone(origin, name) {
         if let Ok(records) = c.list_records(z, origin, "") {
             out.checked = true;
             if let Some(r) = records.first() {

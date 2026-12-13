@@ -2,6 +2,7 @@
 use crate::{
     db,
     discover::{cloudflare_client, dnspod_client, ensure_origin_record},
+    dns::{in_zone, normalize, record_type, relative, same, same_target, split_values},
     http::{fail, ok, ok_msg},
     model::{Hostname, Origin, Route, Step},
     providers::{cloudflare as cf, dnspod as dp},

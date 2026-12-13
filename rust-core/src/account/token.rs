@@ -69,11 +69,13 @@ async fn access(app: &App, backoff: &mut Backoff, force: bool) -> Result<String,
         }
         Err(e) if e.invalid_grant() => {
             *backoff = None;
+            tracing::warn!("登录授权已失效, 需要重新登录");
             store::clear_tokens(app).map_err(|e| format!("清除失效令牌失败: {e}"))?;
             Err(Error::NeedLogin)
         }
         Err(e) => {
             let msg = format!("刷新令牌失败: {e}");
+            tracing::warn!(err = msg, "这次没能刷新登录令牌");
             *backoff = Some((Instant::now(), msg.clone()));
             Err(Error::Temporary(msg))
         }

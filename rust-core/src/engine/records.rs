@@ -1,36 +1,6 @@
 use super::*;
-use std::net::IpAddr;
-pub(super) fn normalize(s: &str) -> String {
-    let s = s.trim();
-    s.strip_suffix('.').unwrap_or(s).to_lowercase()
-}
-pub(super) fn same(a: &str, b: &str) -> bool {
-    normalize(a) == normalize(b)
-}
-pub(super) fn relative(name: &str, z: &str) -> String {
-    let n = normalize(name);
-    let z = normalize(z);
-    if n == z {
-        "@".into()
-    } else {
-        n.strip_suffix(&format!(".{z}")).unwrap_or(&n).into()
-    }
-}
 pub(super) fn route_name(h: &Hostname) -> String {
     relative(&h.hostname, zone(h))
-}
-pub(super) fn same_target(a: &str, b: &str) -> bool {
-    match (a.trim().parse::<IpAddr>(), b.trim().parse::<IpAddr>()) {
-        (Ok(x), Ok(y)) => x == y,
-        _ => same(a, b),
-    }
-}
-pub(super) fn record_type(v: &str) -> &'static str {
-    match v.trim().parse::<IpAddr>() {
-        Ok(IpAddr::V4(_)) => "A",
-        Ok(IpAddr::V6(_)) => "AAAA",
-        _ => "CNAME",
-    }
 }
 pub(super) fn is_target(k: &str) -> bool {
     matches!(k.to_ascii_uppercase().as_str(), "A" | "AAAA" | "CNAME")
@@ -48,11 +18,8 @@ pub(super) fn managed(h: &Hostname, name: &str, line: &str, k: &str) -> bool {
 }
 pub(super) fn expected(r: &Route, s: &Snapshot) -> Result<Vec<String>> {
     let o = target(r).context("线路既没引用回源, 也没填落点值")?;
-    let values: Vec<_> = o
-        .value
-        .split([',', '，', ';', ' ', '\t', '\n'])
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
+    let values: Vec<_> = split_values(&o.value)
+        .into_iter()
         .map(String::from)
         .collect();
     if !values.is_empty() {

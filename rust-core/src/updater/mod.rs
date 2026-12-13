@@ -144,7 +144,9 @@ impl Updater {
             tokio::time::sleep(Duration::from_secs(10)).await;
             loop {
                 let Some(inner) = weak.upgrade() else { break };
-                let _ = Updater(inner).check(release::LATEST).await;
+                if let Err(err) = Updater(inner).check(release::LATEST).await {
+                    tracing::warn!(err = format!("{err:#}"), "检查更新失败");
+                }
                 tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
             }
         });
@@ -224,10 +226,12 @@ impl Updater {
             match result {
                 Ok(Outcome::Installed) => {} // The shell restarts us.
                 Ok(Outcome::Manual(hint)) => {
+                    tracing::info!("新版本已交给用户手动替换");
                     st.state = Phase::Manual;
                     st.notice = hint;
                 }
                 Err(err) => {
+                    tracing::error!(err = format!("{err:#}"), "自动更新失败");
                     st.state = Phase::Available;
                     st.error = format!("{err:#}");
                 }
@@ -246,6 +250,7 @@ impl Updater {
                 }
             })
             .await?;
+        tracing::info!(version = rel.tag, "新版本校验通过, 开始安装");
         self.0.lock().status.state = Phase::Installing;
         tokio::task::spawn_blocking(move || opts.installer.apply(&path)).await?
     }

@@ -2,6 +2,7 @@
 //! must finish before taking the SQLite lock for a write transaction.
 use crate::{
     db, discover,
+    dns::{in_zone, split_values},
     http::{fail, ok, ok_msg},
     model::{Credential, Hostname, Origin},
     App,
@@ -95,11 +96,7 @@ async fn delete_credential(State(app): State<App>, Path(id): Path<String>) -> Re
 
 fn validate(value: &str, address: &str) -> Result<()> {
     for (raw, is_address) in [(value, false), (address, true)] {
-        let values: Vec<_> = raw
-            .split([',', '，', ';', ' ', '\t', '\n'])
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .collect();
+        let values = split_values(raw);
         if !is_address && values.len() <= 1 {
             continue;
         }
@@ -111,7 +108,7 @@ fn validate(value: &str, address: &str) -> Result<()> {
                 }
                 bail!("落点 {raw:?} 里的 {s} 不是 IP: 填多个值只用于双栈 (一个 IPv4 + 一个 IPv6), CNAME 落点只能单独一个")
             };
-            // Keep IPv4-mapped IPv6 as AAAA, like Go netip.Is4 and engine::record_type.
+            // Keep IPv4-mapped IPv6 as AAAA, like Go netip.Is4 and dns::record_type.
             let v6 = ip.is_ipv6();
             let family = if v6 { "IPv6" } else { "IPv4" };
             if seen[v6 as usize] {
@@ -192,11 +189,8 @@ fn store_hostname(app: &App, mut h: Hostname, direct: bool) -> Result<Hostname> 
         "无效的 id"
     );
     discover::fill_hostname(app, &mut h, direct)?;
-    let normalize = |name: &str| name.trim().trim_end_matches('.').to_lowercase();
-    let zone = normalize(&h.saas_zone);
-    let fqdn = normalize(&h.hostname);
     ensure!(
-        zone.is_empty() || !(fqdn == zone || fqdn.ends_with(&format!(".{zone}"))),
+        !in_zone(&h.hostname, &h.saas_zone),
         "SaaS 区 {} 管辖着 {} —— 自定义主机名不能是 SaaS 区自己的子域",
         h.saas_zone,
         h.hostname

@@ -42,8 +42,6 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          rustup update stable
-          rustup default stable
           choco install nsis -y --no-progress
           $env:SPLITDNS_VERSION = $env:VERSION
           $productVersion = '1.0.0'
@@ -83,8 +81,6 @@ jobs:
           SPLITDNS_VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          rustup update stable
-          rustup default stable
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           cargo install tauri-cli --version 2.13.1 --locked
           config='{}'
@@ -200,8 +196,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: rustup update stable && rustup default stable
-
       - uses: actions/download-artifact@v8
         with:
           path: dist

@@ -11,6 +11,9 @@ pub struct Dirs {
     pub root: PathBuf,
     pub data: PathBuf,
     pub cache: PathBuf,
+    /// 不能沿用 Wails 版的 `cache/webview2`: 升级后第一次启动时旧版的浏览器进程可能还没退完,
+    /// 同一目录换一套启动参数会让 WebView2 创建失败
+    pub webview: PathBuf,
     pub updates: PathBuf,
     pub log: PathBuf,
 }
@@ -35,6 +38,7 @@ impl Dirs {
         let dirs = Self {
             data: root.join("data"),
             cache: root.join("cache"),
+            webview: root.join("cache/webview"),
             updates: root.join("updates"),
             log: root.join("logs/splitdns.log"),
             root,
@@ -43,6 +47,13 @@ impl Dirs {
             fs::create_dir_all(path).with_context(|| format!("无法创建 {}", path.display()))?;
         }
         Ok(dirs)
+    }
+
+    /// 清掉 Wails 版留下的可重建缓存; 还被占用就留到下次。
+    pub fn clean_legacy_cache(&self) {
+        for name in ["web", "webview2"] {
+            let _ = fs::remove_dir_all(self.cache.join(name));
+        }
     }
 
     pub fn migrate(&self) -> Result<()> {

@@ -119,7 +119,18 @@ impl Drop for Exchange<'_> {
     }
 }
 
+// The callback may come from outside any webview request: the log is the only other trace.
+// Errors are built from fixed text and the server's error body, never the code or tokens.
 pub(super) async fn complete(app: &App, raw: &str) -> Result<(), String> {
+    let result = run(app, raw).await;
+    match &result {
+        Ok(()) => tracing::info!("授权回调处理完成"),
+        Err(err) => tracing::error!(err, "处理授权回调失败"),
+    }
+    result
+}
+
+async fn run(app: &App, raw: &str) -> Result<(), String> {
     let url = Url::parse(raw.trim()).map_err(|e| {
         let reason = format!("回调地址解析失败: {e}");
         app.account.flow.lock().error = reason.clone();

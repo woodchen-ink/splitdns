@@ -77,13 +77,20 @@ Section "Install"
         Abort "The new executable could not be written."
     ${EndIf}
     ; Stage the replacement before touching the old executable. Never remove data\.
+    ; Windows lets a running exe be renamed, so a successful Rename does not prove that the
+    ; app has quit. Opening the image for writing fails until the process is gone. Without
+    ; this wait /relaunch can hit the old instance lock and the new version exits at once.
     StrCpy $1 0
     waitOld:
         IfFileExists "$INSTDIR\splitdns.exe" 0 commit
         ClearErrors
+        FileOpen $2 "$INSTDIR\splitdns.exe" a
+        IfErrors retryOld
+        FileClose $2
         Delete "$INSTDIR\splitdns.exe.install-old"
         Rename "$INSTDIR\splitdns.exe" "$INSTDIR\splitdns.exe.install-old"
         IfErrors 0 commit
+    retryOld:
         IntOp $1 $1 + 1
         IntCmp $1 40 busy 0 busy
         Sleep 500
@@ -115,6 +122,9 @@ Section "Install"
     WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
     WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
+    ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+    IntFmt $0 "0x%08X" $0
+    WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" "$0"
 SectionEnd
 
 Function .onInstSuccess
@@ -132,6 +142,7 @@ Section "Uninstall"
     Delete "$INSTDIR\splitdns.exe.install-old"
     RMDir /r "$INSTDIR\cache"
     RMDir /r "$INSTDIR\logs"
+    RMDir /r "$INSTDIR\updates"
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete splitdns data (domains, credentials, login)? Choose No to keep it." /SD IDNO IDNO keepData
         RMDir /r "$INSTDIR\data"
     keepData:
@@ -144,4 +155,5 @@ Section "Uninstall"
     Delete "$INSTDIR\uninstall.exe"
     DeleteRegKey HKCU "${UNINST_KEY}"
     RMDir "$INSTDIR"
+    RMDir "$LOCALAPPDATA\CZL"
 SectionEnd

@@ -10,6 +10,7 @@ mod catalog;
 pub mod config;
 pub mod db;
 pub mod discover;
+mod dns;
 pub mod engine;
 pub mod http;
 pub mod model;

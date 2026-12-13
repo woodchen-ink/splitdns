@@ -19,7 +19,18 @@ pub(super) fn confirm(approved: bool, header: String, lines: Vec<String>) -> Res
     }
     Ok(())
 }
+// 这里改的是线上解析, 每次执行都要能事后查到做了什么。
 pub(super) fn apply(app: &App, id: i64, req: &Request) -> Result<String> {
+    let result = run(app, id, req);
+    let (plan, step) = (id, req.step_id);
+    match &result {
+        Ok(msg) => tracing::info!(plan, step, msg, "步骤已执行"),
+        Err(e) if e.is::<Confirmation>() => {}
+        Err(e) => tracing::error!(plan, step, err = format!("{e:#}"), "步骤执行失败"),
+    }
+    result
+}
+fn run(app: &App, id: i64, req: &Request) -> Result<String> {
     let (p, h) = {
         let conn = app.db.lock();
         let p = db::plan(&conn, id)?;

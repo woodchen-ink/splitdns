@@ -219,6 +219,27 @@ impl Client {
             _ => Ok(()),
         }
     }
+    /// 翻到底再返回: 拆除与清理按这份列表判断"还有没有别人在用", 少读一页就会误删别人的线上记录。
+    fn list<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        per_page: usize,
+    ) -> Result<Vec<T>> {
+        let mut all = vec![];
+        for page in 1..=200 {
+            let (size, number) = (per_page.to_string(), page.to_string());
+            let mut q = query.to_vec();
+            q.extend([("per_page", size.as_str()), ("page", number.as_str())]);
+            let batch: Vec<T> = self.get(path, &q)?;
+            let done = batch.len() < per_page;
+            all.extend(batch);
+            if done {
+                return Ok(all);
+            }
+        }
+        bail!("CF 返回的 {path} 超过 200 页, 无法确认已经读全")
+    }
     pub fn verify_token(&self) -> Result<String> {
         Ok(self.get::<Value>("/user/tokens/verify", &[])?["status"]
             .as_str()
@@ -226,17 +247,7 @@ impl Client {
             .into())
     }
     pub fn list_zones(&self) -> Result<Vec<Zone>> {
-        let mut zones = vec![];
-        for page in 1..=20 {
-            let batch: Vec<Zone> =
-                self.get("/zones", &[("page", &page.to_string()), ("per_page", "50")])?;
-            let done = batch.len() < 50;
-            zones.extend(batch);
-            if done {
-                break;
-            }
-        }
-        Ok(zones)
+        self.list("/zones", &[], 50)
     }
     pub fn list_zone_names(&self) -> Result<Vec<String>> {
         Ok(self.list_zones()?.into_iter().map(|z| z.name).collect())
@@ -249,32 +260,33 @@ impl Client {
         bail!("在当前 token 可见范围内找不到 zone {name}")
     }
     pub fn list_records(&self, zone: &str, name: &str, kind: &str) -> Result<Vec<DnsRecord>> {
-        let mut q = vec![("per_page", "100")];
+        let mut q = vec![];
         if !name.is_empty() {
             q.push(("name", name))
         }
         if !kind.is_empty() {
             q.push(("type", kind))
         }
-        self.get(&format!("/zones/{zone}/dns_records"), &q)
+        self.list(&format!("/zones/{zone}/dns_records"), &q, 100)
     }
     pub fn records_by_comment(&self, zone: &str, prefix: &str) -> Result<Vec<DnsRecord>> {
-        let mut rs: Vec<DnsRecord> = self.get(
+        let mut rs: Vec<DnsRecord> = self.list(
             &format!("/zones/{zone}/dns_records"),
-            &[("comment.startswith", prefix), ("per_page", "100")],
+            &[("comment.startswith", prefix)],
+            100,
         )?;
         // Never delete unrelated records if the API ignores the filter.
         rs.retain(|r| r.comment.starts_with(prefix));
         Ok(rs)
     }
     pub fn shadowed_records(&self, zone: &str, name: &str) -> Result<Vec<DnsRecord>> {
-        self.get(
+        self.list(
             &format!("/zones/{zone}/dns_records"),
             &[
                 ("include_shadow_metadata", "true"),
-                ("per_page", "100"),
                 ("shadowed_by_name", name),
             ],
+            100,
         )
     }
     pub fn create_record(&self, zone: &str, mut record: NewRecord) -> Result<DnsRecord> {
@@ -315,10 +327,7 @@ impl Client {
         )?)
     }
     pub fn list_custom_hostnames(&self, zone: &str) -> Result<Vec<CustomHostname>> {
-        self.get(
-            &format!("/zones/{zone}/custom_hostnames"),
-            &[("per_page", "50")],
-        )
+        self.list(&format!("/zones/{zone}/custom_hostnames"), &[], 50)
     }
     pub fn find_custom_hostname(
         &self,

@@ -33,6 +33,8 @@ fn mock(replies: Vec<(u16, Value)>) -> (String, thread::JoinHandle<Vec<Request>>
                     Err(e) => panic!("mock accept: {e}"),
                 }
             };
+            // Windows 上 accept 出来的套接字会继承监听套接字的非阻塞模式。
+            socket.set_nonblocking(false).unwrap();
             socket
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();
@@ -121,6 +123,23 @@ fn cloudflare_envelope_and_safe_filter() {
         req[4].body,
         json!({"custom_origin_server":"x","custom_origin_sni":"s"})
     );
+}
+#[test]
+fn shared_resources_are_listed_to_the_last_page() {
+    let (base, mock) = mock(vec![
+        success(json!(vec![json!({"hostname":"a.test"}); 50])),
+        success(json!([{"hostname":"last.test","custom_origin_server":"shared.test"}])),
+        success(json!(vec![json!({"comment":"splitdns"}); 100])),
+        success(json!([{"comment":"splitdns 委派","id":"last"}])),
+    ]);
+    let mut c = cf::Client::new("mock").unwrap();
+    c.base = base;
+    let hosts = c.list_custom_hostnames("z").unwrap();
+    assert_eq!(hosts[50].custom_origin_server, "shared.test");
+    let records = c.records_by_comment("z", "splitdns").unwrap();
+    assert_eq!(records[100].id, "last");
+    let req = mock.join().unwrap();
+    assert!(req[1].line.contains("page=2") && req[3].line.contains("page=2"));
 }
 #[test]
 fn cloudflare_pagination_and_writes() {
