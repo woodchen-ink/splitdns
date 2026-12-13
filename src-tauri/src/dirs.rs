@@ -46,6 +46,9 @@ impl Dirs {
     }
 
     pub fn migrate(&self) -> Result<()> {
+        if self.data.join(DB).try_exists()? {
+            return Ok(());
+        }
         let mut sources = Vec::new();
         #[cfg(not(target_os = "macos"))]
         sources.push(
@@ -129,6 +132,41 @@ mod tests {
         fs::write(old.path().join(DB), "not sqlite")?;
         assert!(migrate(dest.path(), &[old.path().to_owned()]).is_err());
         assert!(!dest.path().join(DB).exists());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn legacy_fixture_keeps_auth_and_supports_private_export() -> Result<()> {
+        use crate::protocol;
+        use axum::http::Request;
+        let dest = tempfile::tempdir()?;
+        let legacy = tempfile::tempdir()?;
+        let db = Connection::open(legacy.path().join(DB))?;
+        db.execute_batch("PRAGMA journal_mode=WAL;")?;
+        db.execute_batch(include_str!("../../migration/legacy.sql"))?;
+        migrate(dest.path(), &[legacy.path().to_owned()])?;
+        let app = splitdns_core::App::open(dest.path())?;
+        let request = |api: &str| {
+            Request::get(format!("tauri://localhost/api/{api}"))
+                .body(Vec::new())
+                .unwrap()
+        };
+        let session = protocol::api(app.router(), request("auth/session")).await;
+        let json: serde_json::Value = serde_json::from_slice(session.body())?;
+        assert_eq!(json["data"]["status"], "active");
+        assert!(!json.to_string().contains("fixture-only-"));
+        let backup = protocol::api(app.router(), request("export/db")).await;
+        assert_eq!(backup.status(), 200);
+        assert_eq!(backup.headers()["content-type"], "application/octet-stream");
+        assert!(backup.body().starts_with(b"SQLite format 3"));
+        let snapshot = dest.path().join("export.db");
+        fs::write(&snapshot, backup.body())?;
+        let copy = Connection::open(snapshot)?;
+        let names = copy.query_row("SELECT count(*) FROM hostname", [], |r| r.get::<_, i64>(0))?;
+        assert!(names > 0);
+        let accounts =
+            copy.query_row("SELECT count(*) FROM account", [], |r| r.get::<_, i64>(0))?;
+        assert_eq!(accounts, 0);
         Ok(())
     }
 }
