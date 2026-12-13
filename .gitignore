@@ -23,3 +23,7 @@ next-env.d.ts
 /desktop/desktop.exe
 # wails 为 -webview2 embed 下载的引导程序
 /desktop/build/windows/installer/tmp/
+
+# Rust / Tauri 构建产物
+**/target/
+/src-tauri/gen/schemas/
