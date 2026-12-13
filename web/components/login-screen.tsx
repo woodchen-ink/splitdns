@@ -65,8 +65,13 @@ export function LoginScreen({ session }: { session: Session }) {
   const waiting = session.waiting;
 
   return (
-    <div className="relative flex h-full items-center justify-center overflow-y-auto px-4 py-10">
-      <UpdateButton className="absolute top-3 right-4" />
+    <div className="relative flex h-full items-center justify-center overflow-y-auto px-4 py-14">
+      <div
+        data-tauri-drag-region="deep"
+        className="absolute inset-x-0 top-0 flex h-(--titlebar-height) items-center justify-end pr-[calc(var(--titlebar-end)+0.5rem)]"
+      >
+        <UpdateButton />
+      </div>
       <div className="w-full max-w-md space-y-6">
         <div className="space-y-1.5 text-center">
           <h1 className="text-2xl font-semibold tracking-tight">splitdns</h1>

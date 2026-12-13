@@ -1,0 +1,13 @@
+{
+  "identifier": "main",
+  "description": "主窗口的标题栏操作: 拖动、双击最大化与自绘窗口按钮。业务接口走同源 /api, 不经过命令, 这里不要加别的权限",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close"
+  ]
+}

@@ -128,6 +128,20 @@
     @apply font-sans;
   }
 
+  /* 顶栏行高与窗口按钮占位。所有会出现在窗口顶边的行 (业务顶栏、登录页) 都用这三个值,
+     不在各页各写一套; 桌面壳的 macOS 红黄绿按钮位置也按 48px 行高算 */
+  html {
+    --titlebar-height: 3rem;
+    --titlebar-start: 0px;
+    --titlebar-end: 0px;
+  }
+  html[data-app-shell="windows"] {
+    --titlebar-end: 7.5rem;
+  }
+  html[data-app-shell="macos"] {
+    --titlebar-start: 4.5rem;
+  }
+
   /* 客户端壳 (data-app-shell, 见 lib/app-shell.ts) 里默认不可选, 内容区可选。
      -webkit- 前缀不能省: WKWebView 只认带前缀的写法。
      写在 base 层, 组件上的 select-text / select-none 工具类照样能覆盖; 新内容区挂 data-selectable */

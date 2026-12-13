@@ -19,7 +19,7 @@ const TOPICS = [
 
 export default function GuidePage() {
   const open = useMutation({
-    // webview 里 target="_blank" 不可靠, 交给 Go 调系统浏览器
+    // webview 里 target="_blank" 不可靠, 交给桌面壳调系统浏览器
     mutationFn: () => api.post("/api/open", { url: GUIDE_URL }),
     onError: (e: Error) => toast.error(`${e.message}，可以手动复制: ${GUIDE_URL}`),
   });
