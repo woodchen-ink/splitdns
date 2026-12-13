@@ -1,0 +1,45 @@
+[package]
+name = "splitdns"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[features]
+default = ["desktop", "custom-protocol"]
+desktop = ["dep:tauri", "dep:tauri-plugin-single-instance", "dep:rfd", "dep:tauri-build"]
+custom-protocol = ["tauri/custom-protocol", "desktop"]
+
+[[bin]]
+name = "splitdns"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true }
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+serde_json = "1"
+percent-encoding = "2"
+rusqlite = { version = "0.37", features = ["backup"] }
+splitdns-core = { path = "../rust-core" }
+tauri = { version = "2", optional = true }
+tauri-plugin-single-instance = { version = "2", optional = true }
+rfd = { version = "0.17", optional = true }
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Threading", "Win32_Foundation"] }
+winreg = "0.55"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+base64 = "0.22"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt"] }
