@@ -111,7 +111,8 @@ fn validate(value: &str, address: &str) -> Result<()> {
                 }
                 bail!("落点 {raw:?} 里的 {s} 不是 IP: 填多个值只用于双栈 (一个 IPv4 + 一个 IPv6), CNAME 落点只能单独一个")
             };
-            let v6 = ip.to_canonical().is_ipv6();
+            // Keep IPv4-mapped IPv6 as AAAA, like Go netip.Is4 and engine::record_type.
+            let v6 = ip.is_ipv6();
             let family = if v6 { "IPv6" } else { "IPv4" };
             if seen[v6 as usize] {
                 if is_address {

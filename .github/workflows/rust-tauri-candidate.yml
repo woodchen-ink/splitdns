@@ -114,7 +114,7 @@ jobs:
           plutil -lint "$app/Contents/Info.plist"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.wails.splitdns
           test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = splitdns
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/splitdns"
+          lipo "$app/Contents/MacOS/splitdns" -verify_arch arm64 x86_64
           ditto -c -k --sequesterRsrc --keepParent "$app" splitdns-candidate-macos-universal.zip
       - name: 留档 macOS 候选
         if: runner.os == 'macOS'

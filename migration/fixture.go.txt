@@ -46,15 +46,18 @@ func main() {
 	must(initapp.Init(cfg))
 	h := router.New(cfg)
 	cases := make([]example, 0)
-	get := func(scenario, path string, want int) {
-		req := httptest.NewRequest(http.MethodGet, path, nil)
+	request := func(scenario, method, path string, want int) {
+		req := httptest.NewRequest(method, path, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		body := bytes.TrimSpace(rec.Body.Bytes())
 		if rec.Code != want || !json.Valid(body) {
 			panic(fmt.Sprintf("%s %s: got status %d, expected JSON %d", scenario, path, rec.Code, want))
 		}
-		cases = append(cases, example{scenario, http.MethodGet, path, rec.Code, body})
+		cases = append(cases, example{scenario, method, path, rec.Code, body})
+	}
+	get := func(scenario, path string, want int) {
+		request(scenario, http.MethodGet, path, want)
 	}
 	get("logged-out", "/api/healthz", 200)
 	get("logged-out", "/api/auth/session", 200)
@@ -91,6 +94,17 @@ func main() {
 		get("logged-in", path, 200)
 	}
 	get("logged-in", "/api/fixture-missing", 404)
+	// A missing or malformed ID must never reach provider I/O.
+	for _, id := range []string{"999", "000999", "0", "-1", "+1", "abc", "%FF", "18446744073709551615", "18446744073709551616"} {
+		request("logged-in", http.MethodPost, "/api/hostnames/"+id+"/inspect", http.StatusOK)
+	}
+	// No valid IDs are submitted to the state-changing handlers.
+	for _, id := range []string{"0", "-1", "+1", "abc", "%FF", "18446744073709551616"} {
+		request("logged-in", http.MethodPost, "/api/hostnames/"+id+"/plan", http.StatusOK)
+		get("logged-in", "/api/plans/"+id, http.StatusOK)
+		request("logged-in", http.MethodPost, "/api/plans/"+id+"/mark", http.StatusOK)
+		request("logged-in", http.MethodPost, "/api/plans/"+id+"/apply", http.StatusOK)
+	}
 	contract, err := json.MarshalIndent(cases, "", "  ")
 	must(err)
 	for _, secret := range [][]byte{[]byte("fixture-only-access"), []byte("fixture-only-refresh"), []byte("fixture-only-cloudflare"), []byte("fixture-only-id"), []byte("fixture-only-key")} {

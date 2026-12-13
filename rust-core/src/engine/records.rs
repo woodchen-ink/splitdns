@@ -188,6 +188,18 @@ mod tests {
         assert!(p.delete.is_empty());
     }
     #[test]
+    fn mapped_ipv6_keeps_aaaa_during_reconciliation() {
+        let p = plan_line(
+            &[],
+            "www",
+            "默认",
+            vec!["192.0.2.1".into(), "::ffff:192.0.2.2".into()],
+        )
+        .unwrap();
+        assert_eq!(p.create[0].kind, "A");
+        assert_eq!(p.create[1].kind, "AAAA");
+    }
+    #[test]
     fn ipv6() {
         let rs = [record("AAAA", "2001:0db8::1"), record("A", "192.0.2.1")];
         let p = plan_line(&rs, "WWW.", "默认", vec!["2001:db8::1".into()]).unwrap();

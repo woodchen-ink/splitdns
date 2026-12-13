@@ -92,7 +92,7 @@ jobs:
             config="{\"version\":\"${BASH_REMATCH[1]}\"}"
           fi
           cargo tauri build --target universal-apple-darwin --bundles app --config "$config" -- --locked
-          lipo -verify_arch arm64 x86_64 src-tauri/target/universal-apple-darwin/release/bundle/macos/splitdns.app/Contents/MacOS/splitdns
+          lipo src-tauri/target/universal-apple-darwin/release/bundle/macos/splitdns.app/Contents/MacOS/splitdns -verify_arch arm64 x86_64
 
       # 有 Developer ID 证书与公证 Key (secrets CZL_MACOS_* / CZL_APPLE_*) 时: hardened runtime 由内向外签名 .app,
       # 打 DMG 并签名, 提交公证后把票据钉到 DMG 与 .app 上, 再用钉过票据的 .app 打 zip (离线也能过 Gatekeeper)。
