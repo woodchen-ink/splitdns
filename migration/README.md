@@ -4,7 +4,7 @@
 
 ## 用旧版生成合成数据
 
-需要 Go 1.25+。在旧版 checkout 里运行，使用一个不存在的临时目标目录，不要传真实数据目录：
+需要 Go 1.25+。将同目录的 `fixture.go.txt` 复制为旧版 checkout 下的 `migration/fixture.go` 后运行。使用一个不存在的临时目标目录，不要传真实数据目录：
 
 ```sh
 cd server
