@@ -1,0 +1,319 @@
+[
+  {
+    "scenario": "logged-out",
+    "method": "GET",
+    "path": "/api/healthz",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": {
+        "status": "ok"
+      },
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-out",
+    "method": "GET",
+    "path": "/api/auth/session",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": {
+        "status": "guest",
+        "user": null,
+        "waiting": false,
+        "exchanging": false,
+        "loginError": "",
+        "tokenError": ""
+      },
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-out",
+    "method": "GET",
+    "path": "/api/credentials",
+    "status": 401,
+    "body": {
+      "code": 401,
+      "data": {},
+      "msg": "请先登录 CZL Connect 账号"
+    }
+  },
+  {
+    "scenario": "logged-out",
+    "method": "GET",
+    "path": "/api/hostnames",
+    "status": 401,
+    "body": {
+      "code": 401,
+      "data": {},
+      "msg": "请先登录 CZL Connect 账号"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/auth/session",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": {
+        "status": "active",
+        "user": {
+          "remoteId": 42,
+          "username": "fixture",
+          "nickname": "迁移夹具",
+          "email": "fixture@example.invalid",
+          "avatar": "",
+          "expiresAt": "2096-01-02T10:30:00+08:00",
+          "scope": "read",
+          "loggedInAt": "2026-01-02T10:30:00+08:00"
+        },
+        "waiting": false,
+        "exchanging": false,
+        "loginError": "",
+        "tokenError": ""
+      },
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/credentials",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": [
+        {
+          "id": 11,
+          "createdAt": "2026-01-02T10:30:00+08:00",
+          "updatedAt": "2026-01-02T10:30:00+08:00",
+          "kind": "cloudflare",
+          "name": "fixture Cloudflare",
+          "hasSecret": true
+        },
+        {
+          "id": 12,
+          "createdAt": "2026-01-02T10:30:00+08:00",
+          "updatedAt": "2026-01-02T10:30:00+08:00",
+          "kind": "dnspod",
+          "name": "fixture DNSPod",
+          "hasSecret": true
+        }
+      ],
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/origins",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": [
+        {
+          "id": 21,
+          "createdAt": "2026-01-02T10:30:00+08:00",
+          "updatedAt": "2026-01-02T10:30:00+08:00",
+          "name": "回源夹具",
+          "kind": "saas_custom",
+          "value": "origin.example.invalid",
+          "address": "192.0.2.10,2001:db8::10",
+          "sni": "origin.example.invalid",
+          "note": ""
+        }
+      ],
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/hostnames",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": {
+        "list": [
+          {
+            "id": 31,
+            "createdAt": "2026-01-02T10:30:00+08:00",
+            "updatedAt": "2026-01-02T10:30:00+08:00",
+            "hostname": "assets.example.invalid",
+            "parentZone": "example.invalid",
+            "saasZone": "example.invalid",
+            "dnspodDomain": "assets.example.invalid",
+            "cfCredentialId": 11,
+            "saasCredentialId": 0,
+            "dnspodCredentialId": 12,
+            "enabled": true,
+            "note": "",
+            "routes": [
+              {
+                "id": 41,
+                "hostnameId": 31,
+                "line": "默认",
+                "originId": 21,
+                "kind": "",
+                "value": "",
+                "address": "",
+                "sni": "",
+                "origin": {
+                  "id": 21,
+                  "createdAt": "2026-01-02T10:30:00+08:00",
+                  "updatedAt": "2026-01-02T10:30:00+08:00",
+                  "name": "回源夹具",
+                  "kind": "saas_custom",
+                  "value": "origin.example.invalid",
+                  "address": "192.0.2.10,2001:db8::10",
+                  "sni": "origin.example.invalid",
+                  "note": ""
+                }
+              }
+            ],
+            "plans": [
+              {
+                "planId": 51,
+                "kind": "setup",
+                "status": "running",
+                "total": 1,
+                "done": 0,
+                "skipped": 1,
+                "current": ""
+              }
+            ]
+          },
+          {
+            "id": 32,
+            "createdAt": "2026-01-02T10:30:00+08:00",
+            "updatedAt": "2026-01-02T10:30:00+08:00",
+            "hostname": "direct.example.invalid",
+            "parentZone": "",
+            "saasZone": "",
+            "dnspodDomain": "example.invalid",
+            "cfCredentialId": 0,
+            "saasCredentialId": 0,
+            "dnspodCredentialId": 12,
+            "enabled": false,
+            "note": "",
+            "routes": [
+              {
+                "id": 42,
+                "hostnameId": 32,
+                "line": "默认",
+                "originId": 0,
+                "kind": "ip",
+                "value": "192.0.2.20,2001:db8::20",
+                "address": "",
+                "sni": "",
+                "origin": null
+              }
+            ],
+            "plans": null
+          }
+        ],
+        "total": 2
+      },
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/hostnames/31",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": {
+        "id": 31,
+        "createdAt": "2026-01-02T10:30:00+08:00",
+        "updatedAt": "2026-01-02T10:30:00+08:00",
+        "hostname": "assets.example.invalid",
+        "parentZone": "example.invalid",
+        "saasZone": "example.invalid",
+        "dnspodDomain": "assets.example.invalid",
+        "cfCredentialId": 11,
+        "saasCredentialId": 0,
+        "dnspodCredentialId": 12,
+        "enabled": true,
+        "note": "",
+        "routes": [
+          {
+            "id": 41,
+            "hostnameId": 31,
+            "line": "默认",
+            "originId": 21,
+            "kind": "",
+            "value": "",
+            "address": "",
+            "sni": "",
+            "origin": {
+              "id": 21,
+              "createdAt": "2026-01-02T10:30:00+08:00",
+              "updatedAt": "2026-01-02T10:30:00+08:00",
+              "name": "回源夹具",
+              "kind": "saas_custom",
+              "value": "origin.example.invalid",
+              "address": "192.0.2.10,2001:db8::10",
+              "sni": "origin.example.invalid",
+              "note": ""
+            }
+          }
+        ]
+      },
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/hostnames/32",
+    "status": 200,
+    "body": {
+      "code": 200,
+      "data": {
+        "id": 32,
+        "createdAt": "2026-01-02T10:30:00+08:00",
+        "updatedAt": "2026-01-02T10:30:00+08:00",
+        "hostname": "direct.example.invalid",
+        "parentZone": "",
+        "saasZone": "",
+        "dnspodDomain": "example.invalid",
+        "cfCredentialId": 0,
+        "saasCredentialId": 0,
+        "dnspodCredentialId": 12,
+        "enabled": false,
+        "note": "",
+        "routes": [
+          {
+            "id": 42,
+            "hostnameId": 32,
+            "line": "默认",
+            "originId": 0,
+            "kind": "ip",
+            "value": "192.0.2.20,2001:db8::20",
+            "address": "",
+            "sni": "",
+            "origin": null
+          }
+        ]
+      },
+      "msg": "success"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/fixture-missing",
+    "status": 404,
+    "body": {
+      "code": 404,
+      "data": {},
+      "msg": "接口不存在"
+    }
+  }
+]
