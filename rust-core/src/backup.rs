@@ -129,6 +129,7 @@ fn restore(app: &App, bytes: &[u8]) -> Result<PathBuf> {
         backup.step(-1)? == StepResult::Done,
         "写入新数据库失败: 数据库正在使用"
     );
+    tracing::info!(backup = %dest.display(), "已用导入的数据库替换当前数据");
     Ok(dest)
 }
 

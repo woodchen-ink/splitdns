@@ -315,5 +315,368 @@
       "data": {},
       "msg": "接口不存在"
     }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/999/inspect",
+    "status": 200,
+    "body": {
+      "code": 404,
+      "data": {},
+      "msg": "读取域名 999 失败: record not found"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/000999/inspect",
+    "status": 200,
+    "body": {
+      "code": 404,
+      "data": {},
+      "msg": "读取域名 999 失败: record not found"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/0/inspect",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/-1/inspect",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/+1/inspect",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/abc/inspect",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/%FF/inspect",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/18446744073709551615/inspect",
+    "status": 200,
+    "body": {
+      "code": 404,
+      "data": {},
+      "msg": "读取域名 18446744073709551615 失败: record not found"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/18446744073709551616/inspect",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/0/plan",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/plans/0",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/0/mark",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/0/apply",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/-1/plan",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/plans/-1",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/-1/mark",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/-1/apply",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/+1/plan",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/plans/+1",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/+1/mark",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/+1/apply",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/abc/plan",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/plans/abc",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/abc/mark",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/abc/apply",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/%FF/plan",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/plans/%FF",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/%FF/mark",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/%FF/apply",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/hostnames/18446744073709551616/plan",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "GET",
+    "path": "/api/plans/18446744073709551616",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/18446744073709551616/mark",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
+  },
+  {
+    "scenario": "logged-in",
+    "method": "POST",
+    "path": "/api/plans/18446744073709551616/apply",
+    "status": 200,
+    "body": {
+      "code": 400,
+      "data": {},
+      "msg": "无效的 id"
+    }
   }
 ]

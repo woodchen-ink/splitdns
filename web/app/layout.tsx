@@ -9,6 +9,7 @@ import { Providers } from "./providers";
 import { AppHeader } from "@/components/app-header";
 import { AuthGate } from "@/components/auth-gate";
 import { SelectAllGuard } from "@/components/select-all-guard";
+import { WindowControls } from "@/components/window-controls";
 import { appShellScript } from "@/lib/app-shell";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -50,7 +51,9 @@ export default function RootLayout({
               </main>
             </div>
           </AuthGate>
-          <Toaster position="top-center" richColors />
+          {/* 从顶栏下方开始, 不挡住窗口按钮 */}
+          <Toaster position="top-center" richColors offset={{ top: 56 }} mobileOffset={{ top: 56 }} />
+          <WindowControls />
         </Providers>
       </body>
     </html>

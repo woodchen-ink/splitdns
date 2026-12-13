@@ -156,12 +156,17 @@ Intel 与 Apple Silicon 通用，已用 Developer ID 签名并经 Apple 公证�
 
 ## 开发
 
+需要 Rust stable、Node.js 22 或更新版，以及对应平台的 Tauri 原生构建依赖。
+
 ```bash
-cd desktop && wails dev
+cd web && npm ci && npm run build && cd ..
+cargo test --locked --manifest-path rust-core/Cargo.toml
+cargo run --locked --manifest-path src-tauri/Cargo.toml
 ```
 
-`server/` 是业务本体（API + 巡检 + 平台客户端），`web/` 是界面，`desktop/` 只是把它们装进一个原生窗口。
-前端静态导出后嵌进 exe，运行时摊到数据目录由 Go 托管，生产不跑 Node。
+`rust-core/` 是业务本体（API、巡检、平台客户端和 SQLite），`web/` 是原有 Next.js 界面，
+`src-tauri/` 把它们编译到一个 Rust + Tauri 桌面程序中。没有 Go 服务、没有后台 sidecar，
+也不新增监听端口。用于旧版 SQLite 和接口对照的合成夹具见 [迁移验证](migration/README.md)。
 
 ## 许可
 

@@ -1,6 +1,7 @@
 //! Cloud account discovery and origin checks. Keep network I/O outside DB locks.
 use crate::{
     db,
+    dns::{in_zone, normalize, record_type, same_target, split_values},
     http::{fail, ok, ok_msg},
     model::{Credential, Hostname, Origin},
     providers::{cloudflare as cf, dnspod as dp},
@@ -15,16 +16,8 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashSet, net::IpAddr};
+use std::collections::HashSet;
 
-fn normalize(s: &str) -> String {
-    let s = s.trim();
-    s.strip_suffix('.').unwrap_or(s).to_lowercase()
-}
-fn in_zone(host: &str, zone: &str) -> bool {
-    let (h, z) = (normalize(host), normalize(zone));
-    !z.is_empty() && (h == z || h.ends_with(&format!(".{z}")))
-}
 fn credential(app: &App, id: i64) -> Result<Credential> {
     db::credential(&app.db.lock(), id).map_err(|e| anyhow!("读取凭据 {id} 失败: {e}"))
 }
@@ -275,27 +268,8 @@ fn saas_origins(app: &App, id: i64, zone: &str) -> Result<Vec<Value>> {
   .map(|r|json!({"hostname":r.name,"content":r.content,"isCurrent":normalize(&r.name)==normalize(&current)})).collect())
 }
 
-fn addresses(raw: &str) -> Vec<&str> {
-    raw.split([',', '，', ';', ' ', '\t', '\n'])
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect()
-}
-fn record_type(s: &str) -> &'static str {
-    match s.trim().parse::<IpAddr>() {
-        Ok(IpAddr::V4(_)) => "A",
-        Ok(IpAddr::V6(_)) => "AAAA",
-        _ => "CNAME",
-    }
-}
-fn same_target(a: &str, b: &str) -> bool {
-    match (a.trim().parse::<IpAddr>(), b.trim().parse::<IpAddr>()) {
-        (Ok(x), Ok(y)) => x == y,
-        _ => normalize(a) == normalize(b),
-    }
-}
 fn hostname_target(s: &str) -> bool {
-    let parts = addresses(s);
+    let parts = split_values(s);
     if parts.len() != 1 {
         return false;
     }
@@ -329,7 +303,7 @@ impl OriginDns {
     }
     fn judge(mut self, o: &Origin, records: &[cf::DnsRecord]) -> Self {
         let zone = self.zone.clone();
-        let addrs = addresses(&o.address);
+        let addrs = split_values(&o.address);
         if records.is_empty() {
             if addrs.is_empty() {
                 return self.finish(
@@ -437,7 +411,7 @@ fn inspect_origins(app: &App) -> Result<Vec<OriginDns>> {
                 Ok(Some(z)) => z,
             };
             st.zone = z.zone;
-            st.expect = addresses(&o.address)
+            st.expect = split_values(&o.address)
                 .iter()
                 .map(|a| format!("{} {} → {a} (橙云)", record_type(a), normalize(&o.value)))
                 .collect::<Vec<_>>()
@@ -463,7 +437,7 @@ pub fn ensure_origin_record(
         "{} 的 {grey} 记录是灰云的, 回源落点必须是橙云记录, 请先在 CF 里打开代理",
         o.value
     );
-    let addrs = addresses(&o.address);
+    let addrs = split_values(&o.address);
     ensure!(!existing.is_empty()||!addrs.is_empty(),"{zone_name} 里还没有 {} 这条记录, 请先在回源配置里填上源站 IP, 或自己去 CF 建好这条橙云记录",o.value);
     let mut covered: HashSet<_> = existing
         .iter()
@@ -504,7 +478,7 @@ fn create_origin(app: &App, id: i64) -> Result<String> {
         "这个回源的落点是 IP 而不是主机名, CF 上不需要有对应记录"
     );
     ensure!(
-        !addresses(&o.address).is_empty(),
+        !split_values(&o.address).is_empty(),
         "先给这个回源填上源站 IP, 程序才知道这条记录该指向哪"
     );
     let z = locate(app, &o.value)?.ok_or_else(|| {

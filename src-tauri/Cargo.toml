@@ -28,6 +28,9 @@ tauri = { version = "2", optional = true }
 tauri-plugin-single-instance = { version = "2", optional = true }
 rfd = { version = "0.17", optional = true }
 tempfile = "3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "json", "std"] }
+rust-web-utils = { version = "0.1", default-features = false, features = ["bootutil"] }
 tower = { version = "0.5", features = ["util"] }
 url = "2"
 

@@ -2,6 +2,7 @@
 use crate::{
     db,
     discover::{cloudflare_client, dnspod_client, ensure_origin_record},
+    dns::{in_zone, normalize, record_type, relative, same, same_target, split_values},
     http::{fail, ok, ok_msg},
     model::{Hostname, Origin, Route, Step},
     providers::{cloudflare as cf, dnspod as dp},
@@ -10,7 +11,8 @@ use crate::{
 use anyhow::{bail, ensure, Context, Result};
 use axum::{
     body::Bytes,
-    extract::{Path, State},
+    extract::{FromRequestParts, Path, State},
+    http::request::Parts,
     response::Response,
     routing::{get, post},
     Router,
@@ -101,25 +103,64 @@ async fn run(f: impl FnOnce() -> Result<Response> + Send + 'static) -> Response 
         Err(e) => fail(500, e.to_string()),
     }
 }
-async fn inspect_hostname(State(app): State<App>, Path(id): Path<i64>) -> Response {
+
+// The legacy pathID helper runs before body validation. All engine routes must
+// return the JSON business envelope even when decoding the URL segment fails.
+struct PathId(u64);
+
+impl FromRequestParts<App> for PathId {
+    type Rejection = Response;
+
+    async fn from_request_parts(parts: &mut Parts, state: &App) -> Result<Self, Self::Rejection> {
+        // Go's ParseUint(base 10, 64) rejects signs; Rust accepts a leading +.
+        Path::<String>::from_request_parts(parts, state)
+            .await
+            .ok()
+            .map(|Path(raw)| raw)
+            .filter(|raw| raw.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|raw| raw.parse::<u64>().ok())
+            .filter(|id| *id != 0)
+            .map(PathId)
+            .ok_or_else(|| fail(400, "无效的 id"))
+    }
+}
+
+async fn inspect_hostname(State(app): State<App>, PathId(id): PathId) -> Response {
+    let missing = move || fail(404, format!("读取域名 {id} 失败: record not found"));
+    // IDs outside SQLite's signed integer range are valid but cannot match.
+    let Ok(id) = i64::try_from(id) else {
+        return missing();
+    };
     run(move || {
-        let h = db::hostname(&app.db.lock(), id)?;
-        Ok(ok(inspect(&app, &h)))
+        let host = db::hostname(&app.db.lock(), id);
+        match host {
+            Ok(h) => Ok(ok(inspect(&app, &h))),
+            Err(e) => match e.downcast_ref::<rusqlite::Error>() {
+                Some(rusqlite::Error::QueryReturnedNoRows) => Ok(missing()),
+                _ => Ok(fail(404, format!("{e:#}"))),
+            },
+        }
     })
     .await
 }
-async fn create_plan(State(app): State<App>, Path(host): Path<i64>, body: Bytes) -> Response {
+async fn create_plan(State(app): State<App>, PathId(host): PathId, body: Bytes) -> Response {
     run(move || {
         let req = serde_json::from_slice::<Request>(&body).unwrap_or_default();
+        let Ok(host) = i64::try_from(host) else {
+            return Ok(fail(500, format!("读取域名 {host} 失败: record not found")));
+        };
         let id = plan::create(&app, host, &req.kind)?;
         Ok(ok(plan::refresh(&app, id)?))
     })
     .await
 }
-async fn get_plan(State(app): State<App>, Path(id): Path<i64>) -> Response {
-    run(move || Ok(ok(plan::refresh(&app, id)?))).await
+fn plan_id(id: u64) -> Result<i64> {
+    i64::try_from(id).map_err(|_| anyhow::anyhow!("读取流程 {id} 失败: record not found"))
 }
-async fn mark_step(State(app): State<App>, Path(id): Path<i64>, body: Bytes) -> Response {
+async fn get_plan(State(app): State<App>, PathId(id): PathId) -> Response {
+    run(move || Ok(ok(plan::refresh(&app, plan_id(id)?)?))).await
+}
+async fn mark_step(State(app): State<App>, PathId(id): PathId, body: Bytes) -> Response {
     run(move || {
         let req = match serde_json::from_slice::<Request>(&body) {
             Ok(req) => req,
@@ -128,17 +169,19 @@ async fn mark_step(State(app): State<App>, Path(id): Path<i64>, body: Bytes) -> 
         if !matches!(req.action.as_str(), "started" | "done" | "skip" | "reset") {
             return Ok(fail(400, "action 只能是 started / done / skip / reset"));
         }
+        let id = plan_id(id)?;
         plan::mark(&app, id, &req)?;
         Ok(ok(plan::refresh(&app, id)?))
     })
     .await
 }
-async fn apply_step(State(app): State<App>, Path(id): Path<i64>, body: Bytes) -> Response {
+async fn apply_step(State(app): State<App>, PathId(id): PathId, body: Bytes) -> Response {
     run(move || {
         let req = match serde_json::from_slice::<Request>(&body) {
             Ok(req) => req,
             Err(e) => return Ok(fail(400, format!("请求体格式错误: {e}"))),
         };
+        let id = plan_id(id)?;
         let msg = apply::apply(&app, id, &req)?;
         Ok(ok_msg(plan::refresh(&app, id)?, msg))
     })

@@ -28,61 +28,67 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-build
-
-      - name: 安装 NSIS
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 构建前端
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: 构建 Rust 绿色版与安装器
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           choco install nsis -y --no-progress
-          "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
-      - name: 构建绿色版与安装版
-        working-directory: desktop
-        # 不能带 -s: desktop/frontend/ 不进仓库, 干净检出时得靠 wails 跑 frontend:build 生成,
-        # 跳过的话 wails 会塞一个占位 index.html 进去, 编译照样通过但装出来是个空壳
-        # -webview2 embed: 目标机器没装 WebView2 运行时也能自己拉起来装, 不能假设环境
-        # -skipbindings: 前端不用 Wails 的 JS 绑定, 所有交互都走 /api
-        # -nsis: 顺带出一个安装版, 与绿色版是同一份二进制
-        # -ldflags 注入版本号: 自动更新靠它判断新旧, 不注入就是 dev, 永远不检查更新
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          # 安装器的 DisplayVersion / 文件版本取自 wails.json, 只认纯数字的 x.y.z (手动触发的 dev-xxx 不改)
-          if ($env:VERSION -match '^v(\d+\.\d+\.\d+)$') {
-            $cfg = Get-Content wails.json -Raw | ConvertFrom-Json
-            $cfg.info.productVersion = $Matches[1]
-            $cfg | ConvertTo-Json -Depth 10 | Set-Content wails.json -Encoding utf8
-          }
-          wails build -platform windows/amd64 -webview2 embed -skipbindings -nsis -ldflags "-X main.version=$env:VERSION"
-
-      - name: 打包
-        working-directory: desktop/build/bin
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          Copy-Item ../../../README.md .
-          Compress-Archive -Path splitdns.exe,README.md -DestinationPath "splitdns-$env:VERSION-windows-amd64-portable.zip"
-          Move-Item splitdns-amd64-installer.exe "splitdns-$env:VERSION-windows-amd64-installer.exe"
-
+          $env:SPLITDNS_VERSION = $env:VERSION
+          $productVersion = '1.0.0'
+          if ($env:VERSION -match '^v(\d+\.\d+\.\d+)$') { $productVersion = $Matches[1] }
+          $env:TAURI_CONFIG = (@{version = $productVersion} | ConvertTo-Json -Compress)
+          cargo build --locked --release --target x86_64-pc-windows-msvc --manifest-path src-tauri/Cargo.toml
+          $exe = 'src-tauri/target/x86_64-pc-windows-msvc/release/splitdns.exe'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $exe, README.md dist
+          Compress-Archive -Path dist/splitdns.exe,dist/README.md -DestinationPath "dist/splitdns-$env:VERSION-windows-amd64-portable.zip"
+          ./packaging/windows/build-installer.ps1 -App $exe -Output "dist/splitdns-$env:VERSION-windows-amd64-installer.exe" -Version $productVersion
       - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
-            desktop/build/bin/*-portable.zip
-            desktop/build/bin/*-installer.exe
+            dist/*-portable.zip
+            dist/*-installer.exe
+          if-no-files-found: error
 
   macos:
     needs: version
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-build
-
-      - name: 构建 universal .app
-        working-directory: desktop
-        # darwin 端要链 WebKit, 只能在 macOS 上编译, 交叉编译不可行
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 构建前端
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: 构建 Rust 通用 .app
         env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: wails build -platform darwin/universal -skipbindings -ldflags "-X main.version=$VERSION"
+          SPLITDNS_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo install tauri-cli --version 2.13.1 --locked
+          config='{}'
+          if [[ "$SPLITDNS_VERSION" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            config="{\"version\":\"${BASH_REMATCH[1]}\"}"
+          fi
+          cargo tauri build --target universal-apple-darwin --bundles app --config "$config" -- --locked
+          lipo src-tauri/target/universal-apple-darwin/release/bundle/macos/splitdns.app/Contents/MacOS/splitdns -verify_arch arm64 x86_64
 
       # 有 Developer ID 证书与公证 Key (secrets CZL_MACOS_* / CZL_APPLE_*) 时: hardened runtime 由内向外签名 .app,
       # 打 DMG 并签名, 提交公证后把票据钉到 DMG 与 .app 上, 再用钉过票据的 .app 打 zip (离线也能过 Gatekeeper)。
@@ -90,7 +96,7 @@ jobs:
       # 这样的包首次打开要右键放行。
       # 用 ditto 而不是 zip: .app 是目录, 里面有符号链接与可执行位, zip 会丢
       - name: 签名、公证与打包
-        working-directory: desktop/build/bin
+        working-directory: src-tauri/target/universal-apple-darwin/release/bundle/macos
         env:
           VERSION: ${{ needs.version.outputs.version }}
           CERT_P12_BASE64: ${{ secrets.CZL_MACOS_CERT_P12_BASE64 }}
@@ -138,7 +144,7 @@ jobs:
           [ -n "$identity" ] || { echo "::error::钥匙串里没有 Team $TEAM_ID 的 Developer ID Application 证书"; exit 1; }
 
           # 由内向外: 先签包内其他 Mach-O (目前没有, 以后加 helper / dylib 时自动覆盖), 最后签 .app 本体
-          entitlements="$GITHUB_WORKSPACE/desktop/build/darwin/entitlements.plist"
+          entitlements="$GITHUB_WORKSPACE/packaging/macos/entitlements.plist"
           main_exe="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
           sign() { codesign --force --options runtime --timestamp --entitlements "$entitlements" --sign "$identity" "$@"; }
           find "$app/Contents" -type f ! -path "$main_exe" -print0 | while IFS= read -r -d '' f; do
@@ -181,8 +187,8 @@ jobs:
           name: macos
           if-no-files-found: error
           path: |
-            desktop/build/bin/*-macos-universal.dmg
-            desktop/build/bin/*-macos-universal.zip
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/*-macos-universal.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/*-macos-universal.zip
 
   release:
     needs: [version, windows, macos]
@@ -190,11 +196,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.25"
-          cache-dependency-path: server/go.sum
-
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -203,10 +204,9 @@ jobs:
       # 给全部产物出 SHA256SUMS + ed25519 签名, 客户端自动更新只认签名对得上的包。
       # 工具会拿仓库里的公钥回验: secret 缺失或与公钥不是一对时这里就失败, 不发出装不上的版本
       - name: 签名
-        working-directory: server
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: go run ./tools/updatesign -dir ../dist -pub ../desktop/updatekey.pub
+        run: cargo run --locked --manifest-path tools/release-sign/Cargo.toml -- -dir dist -pub src-tauri/updatekey.pub
 
       - uses: softprops/action-gh-release@v3
         with:

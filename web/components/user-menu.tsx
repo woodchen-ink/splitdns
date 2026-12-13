@@ -59,22 +59,24 @@ export function UserMenu() {
   const name = user.nickname || user.username || user.email;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       {data?.tokenError && (
         // 刷新失败不影响继续用 (令牌到期前都还有效), 所以只是提示, 不打断操作
-        <span className="text-muted-foreground hidden text-xs sm:inline" title={data.tokenError}>
+        <span className="text-muted-foreground hidden text-xs xl:inline" title={data.tokenError}>
           登录状态未能刷新
         </span>
       )}
       {user.avatar ? (
         // eslint-disable-next-line @next/next/no-img-element -- 头像是 CZL Connect 给的任意外部地址, 走不了 next/image 的域名白名单
-        <img src={user.avatar} alt="" className="size-7 rounded-full object-cover" />
+        <img src={user.avatar} alt="" title={name} className="size-7 shrink-0 rounded-full object-cover" />
       ) : (
-        <span className="bg-accent text-accent-foreground flex size-7 items-center justify-center rounded-full text-xs font-medium">
+        <span
+          title={name}
+          className="bg-accent text-accent-foreground flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-medium">
           {name.slice(0, 1).toUpperCase()}
         </span>
       )}
-      <span className="max-w-32 truncate text-sm" title={user.email || name}>
+      <span className="hidden max-w-32 truncate text-sm lg:inline" title={user.email || name}>
         {name}
       </span>
       <Button

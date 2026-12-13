@@ -214,3 +214,31 @@ fn new_database_schema_is_identical_to_legacy_gorm() {
     let app = App::open(dir.path()).unwrap();
     assert_eq!(schema(&old), schema(&app.db.lock()));
 }
+
+#[tokio::test]
+async fn mapped_ipv6_is_aaaa_for_both_targets_and_origin_addresses() {
+    let (_dir, app) = member();
+    let dual = "192.0.2.1,::ffff:192.0.2.2";
+    for field in ["value", "address"] {
+        let mut payload = json!({"name":"oracle", "kind":"ip", "value":"192.0.2.1"});
+        payload[field] = json!(dual);
+        let saved = api(&app, "POST", "/api/origins", payload.clone(), 200).await;
+        assert_eq!(saved[field], dual);
+
+        for pair in [
+            "2001:db8::1,::ffff:192.0.2.2",
+            "::ffff:192.0.2.2,2001:db8::1",
+        ] {
+            payload[field] = json!(pair);
+            let bytes = call(&app, "POST", "/api/origins", payload.to_string()).await;
+            let actual: Value = serde_json::from_slice(&bytes).unwrap();
+            let subject = if field == "value" {
+                format!("落点 {pair:?}")
+            } else {
+                "源站 IP".to_owned()
+            };
+            let msg = format!("{subject} 里有两个 IPv6 地址, 每个协议族只能填一个");
+            assert_eq!(actual, json!({"code":400, "msg":msg, "data":{}}));
+        }
+    }
+}

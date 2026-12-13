@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // HostnameDetail 同时承载新增与详情两种形态。
-// 不能用 useParams 取 id: 静态导出下真实 ID 的请求由 Go 映射到 `_` 占位符模板,
+// 不能用 useParams 取 id: 静态导出下真实 ID 的请求由桌面壳映射到 `_` 占位符模板,
 // 而那份模板在构建时的参数字面量就是 "_", useParams 拿到的永远是它。只能从真实 URL 解析。
 export function HostnameDetail() {
   const pathname = usePathname();

@@ -33,10 +33,16 @@ fn alert(title: &str, text: &str) {
         .show();
 }
 
-fn log(path: &Path, text: &str) {
-    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "{text}");
+fn init_log(path: &Path) {
+    let opened = fs::OpenOptions::new().create(true).append(true).open(path);
+    if let Ok(file) = opened {
+        let _ = tracing_subscriber::fmt()
+            .json()
+            .with_writer(Mutex::new(file))
+            .try_init();
     }
+    // GUI 程序没有控制台, panic 不进日志就什么都看不到
+    let _ = rust_web_utils::bootutil::Boot::new().nofile(false).apply();
 }
 
 fn raise(app: &AppHandle) {
@@ -140,15 +146,16 @@ fn export(router: Router, data: PathBuf) {
 
 fn start(app: &AppHandle, dirs: Dirs) -> Result<()> {
     dirs.migrate()?;
+    dirs.clean_legacy_cache();
     let core = splitdns_core::App::open(&dirs.data)?;
     let scheme = url::Url::parse(&core.config.redirect_uri)?
         .scheme()
         .to_string();
     #[cfg(windows)]
     if let Err(e) = register_scheme(&scheme) {
-        log(
-            &dirs.log,
-            &format!("注册回调协议失败，请手动粘贴回调地址: {e:#}"),
+        tracing::warn!(
+            err = format!("{e:#}"),
+            "注册回调协议失败, 需要手动粘贴回调地址"
         );
     }
     let handle = app.clone();
@@ -179,6 +186,7 @@ fn start(app: &AppHandle, dirs: Dirs) -> Result<()> {
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("".into()))
         .title("splitdns")
         .inner_size(1280., 900.)
+        .min_inner_size(860., 600.)
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .on_navigation(move |url| {
             if !protocol::local(url) {
@@ -191,7 +199,16 @@ fn start(app: &AppHandle, dirs: Dirs) -> Result<()> {
             !url.path().starts_with("/api/")
         });
     #[cfg(windows)]
-    let builder = builder.data_directory(dirs.cache.join("webview2"));
+    let builder = builder
+        .data_directory(dirs.webview)
+        // 没有独立标题栏: 拖动区与窗口按钮画在应用顶栏里 (web/components/window-controls.tsx)
+        .decorations(false);
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        // 与 48px 的顶栏行垂直居中
+        .traffic_light_position(tauri::LogicalPosition::new(16., 24.));
     builder.build()?;
     let queued = std::mem::take(&mut *app.state::<Pending>().0.lock().unwrap());
     opened(
@@ -218,9 +235,9 @@ fn main() {
                 return;
             }
             let app = ctx.app_handle().clone();
-            async_runtime::spawn(async move {
+            let reply = async_runtime::spawn(async move {
                 let service = app.state::<Service>();
-                let reply = if req.uri().path().starts_with("/api/") {
+                if req.uri().path().starts_with("/api/") {
                     protocol::api(service.router.clone(), req).await
                 } else {
                     protocol::serve(&service.files, &req, |path| {
@@ -232,15 +249,18 @@ fn main() {
                                 csp: asset.csp_header,
                             })
                     })
-                };
-                responder.respond(reply);
+                }
+            });
+            // 处理中 panic 也要有回应, 否则页面上那个请求会一直挂着
+            async_runtime::spawn(async move {
+                responder.respond(reply.await.unwrap_or_else(|_| protocol::empty(500)));
             });
         })
         .setup(|app| {
             let result = Dirs::resolve().and_then(|dirs| {
-                let path = dirs.log.clone();
+                init_log(&dirs.log);
                 start(app.handle(), dirs)
-                    .inspect_err(|e| log(&path, &format!("splitdns 启动失败: {e:#}")))
+                    .inspect_err(|e| tracing::error!(err = format!("{e:#}"), "splitdns 启动失败"))
             });
             if let Err(e) = result {
                 alert("splitdns 启动失败", &format!("{e:#}"));
